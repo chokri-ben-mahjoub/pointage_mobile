@@ -1,3 +1,4 @@
+import 'i18n.dart';
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
@@ -38,7 +39,7 @@ bool showWorkerLocal(String code) {
 Future<String?> enterWorkerLocal(String code) async {
   store.readOnly = false;
   await store.load();
-  if (!showWorkerLocal(code)) return 'الكود غالط';
+  if (!showWorkerLocal(code)) return t('الكود غالط', "Code incorrect", "Wrong code");
   await session.set('worker', code);
   return null;
 }
@@ -99,12 +100,12 @@ class _LoginPageState extends State<LoginPage> {
     final v = pin.text.trim();
     if (session.pin == null) {
       if (v.length < 4) {
-        setState(() => err = 'الكود السري لازم 4 أرقام على الأقل');
+        setState(() => err = t('الكود السري لازم 4 أرقام على الأقل', "Le code secret doit avoir au moins 4 chiffres", "The secret code needs at least 4 digits"));
         return;
       }
       await session.setPin(v);
     } else if (v != session.pin) {
-      setState(() => err = 'الكود السري غالط');
+      setState(() => err = t('الكود السري غالط', "Code secret incorrect", "Wrong secret code"));
       return;
     }
     await enterOwner();
@@ -113,7 +114,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _ownerLogin() async {
     final c = pass.text.trim();
     if (c.length < 6) {
-      setState(() => err = 'الكود السري لازم 6 حروف أو أرقام على الأقل');
+      setState(() => err = t('الكود السري لازم 6 حروف أو أرقام على الأقل', "Le code secret doit avoir au moins 6 caractères", "The secret code needs at least 6 characters"));
       return;
     }
     setState(() {
@@ -188,38 +189,40 @@ class _LoginPageState extends State<LoginPage> {
     return Scaffold(
       body: Column(children: [
         GradientHeader(
-          title: 'مرحبا بيك 👋',
+          title: t('مرحبا بيك 👋', "Bienvenue 👋", "Welcome 👋"),
           subtitle: mode == null
-              ? 'اختار شكون إنت'
-              : (mode == 'owner' ? 'دخول المقاول' : 'دخول العامل'),
+              ? t('اختار شكون إنت', "Choisissez qui vous êtes", "Choose who you are")
+              : (mode == 'owner' ? t('دخول المقاول', "Connexion entrepreneur", "Contractor login") : t('دخول العامل', "Connexion ouvrier", "Worker login")),
         ),
         Expanded(
           child: ListView(padding: const EdgeInsets.all(20), children: [
+            const LangPicker(),
+            const SizedBox(height: 16),
             if (mode == null) ...[
-              _roleCard(Icons.engineering, 'مقاول',
-                  'تسجّل الحضور والخلاص وتعدّل', () => setState(() => mode = 'owner')),
+              _roleCard(Icons.engineering, t('مقاول', "Entrepreneur", "Contractor"),
+                  t('تسجّل الحضور والخلاص وتعدّل', "Enregistre présences et paiements, modifie", "Record attendance and payments, edit"), () => setState(() => mode = 'owner')),
               const SizedBox(height: 12),
-              _roleCard(Icons.badge, 'عامل',
-                  'تشوف حسابك والتقويم متاعك (قراءة فقط)',
+              _roleCard(Icons.badge, t('عامل', "Ouvrier", "Worker"),
+                  t('تشوف حسابك والتقويم متاعك (قراءة فقط)', "Consultez votre compte et calendrier (lecture seule)", "View your account and calendar (read only)"),
                   () => setState(() => mode = 'worker')),
               if (!cloud.available)
                 Padding(
                   padding: const EdgeInsets.only(top: 20),
                   child: Text(
-                      'التطبيق يخدم محلّي: المقاول والعامل في نفس التليفون (بدون إنترنت).',
+                      t('التطبيق يخدم محلّي: المقاول والعامل في نفس التليفون (بدون إنترنت).', "L'application fonctionne en local : entrepreneur et ouvrier sur le même téléphone (sans internet).", "The app works locally: contractor and worker on the same phone (no internet)."),
                       style: TextStyle(color: Theme.of(context).hintColor)),
                 ),
             ] else if (mode == 'owner') ...[
               if (cloud.available) ...[
-                const Text(
-                    'اكتب الكود السري متاع المقاول. أول مرة: الكود اللي تكتبو يولي الكود متاعك (6 حروف أو أرقام على الأقل).'),
+                Text(
+                    t('اكتب الكود السري متاع المقاول. أول مرة: الكود اللي تكتبو يولي الكود متاعك (6 حروف أو أرقام على الأقل).', "Saisissez le code secret de l'entrepreneur. Première fois : le code saisi devient le vôtre (6 caractères minimum).", "Enter the contractor secret code. First time: the code you type becomes yours (at least 6 characters).")),
                 const SizedBox(height: 12),
                 TextField(
                   controller: pass,
                   obscureText: true,
                   textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(
-                      labelText: 'الكود السري', prefixIcon: Icon(Icons.lock)),
+                  decoration: InputDecoration(
+                      labelText: t('الكود السري', "Code secret", "Secret code"), prefixIcon: Icon(Icons.lock)),
                   onSubmitted: (_) => busy ? null : _ownerLogin(),
                 ),
                 const SizedBox(height: 16),
@@ -231,13 +234,13 @@ class _LoginPageState extends State<LoginPage> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.login),
-                  label: const Text('ادخل'),
+                  label: Text(t('ادخل', "Entrer", "Enter")),
                 ),
               ] else ...[
                 // Mode local : un code secret protège l'accès du مقاول.
                 Text(session.pin == null
-                    ? 'اختار كود سري (4 أرقام على الأقل) باش العمال ما يدخلوش بلاصتك.'
-                    : 'اكتب الكود السري متاع المقاول.'),
+                    ? t('اختار كود سري (4 أرقام على الأقل) باش العمال ما يدخلوش بلاصتك.', "Choisissez un code secret (4 chiffres minimum) pour que les ouvriers ne prennent pas votre place.", "Choose a secret code (at least 4 digits) so workers cannot log in as you.")
+                    : t('اكتب الكود السري متاع المقاول.', "Saisissez le code secret de l'entrepreneur.", "Enter the contractor secret code.")),
                 const SizedBox(height: 12),
                 TextField(
                   controller: pin,
@@ -246,8 +249,8 @@ class _LoginPageState extends State<LoginPage> {
                   textDirection: TextDirection.ltr,
                   decoration: InputDecoration(
                       labelText: session.pin == null
-                          ? 'كود سري جديد'
-                          : 'الكود السري',
+                          ? t('كود سري جديد', "Nouveau code secret", "New secret code")
+                          : t('الكود السري', "Code secret", "Secret code"),
                       prefixIcon: const Icon(Icons.lock)),
                   onSubmitted: (_) => _ownerLocal(),
                 ),
@@ -255,20 +258,20 @@ class _LoginPageState extends State<LoginPage> {
                 FilledButton.icon(
                   onPressed: _ownerLocal,
                   icon: const Icon(Icons.login),
-                  label: Text(session.pin == null ? 'سجّل وادخل' : 'ادخل'),
+                  label: Text(session.pin == null ? t('سجّل وادخل', "S'inscrire et entrer", "Sign up and enter") : t('ادخل', "Entrer", "Enter")),
                 ),
               ],
               TextButton(
                   onPressed: () => setState(() => mode = null),
-                  child: const Text('رجوع')),
+                  child: Text(t('رجوع', "Retour", "Back"))),
             ] else ...[
               TextField(
                 controller: code,
                 textCapitalization: TextCapitalization.characters,
                 textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(
-                    labelText: 'الكود متاعك',
-                    helperText: 'المقاول يعطيك الكود (8 حروف وأرقام)',
+                decoration: InputDecoration(
+                    labelText: t('الكود متاعك', "Votre code", "Your code"),
+                    helperText: t('المقاول يعطيك الكود (8 حروف وأرقام)', "L'entrepreneur vous donne le code (8 caractères)", "The contractor gives you the code (8 characters)"),
                     prefixIcon: Icon(Icons.key)),
                 onSubmitted: (_) => _workerLogin(),
               ),
@@ -281,11 +284,11 @@ class _LoginPageState extends State<LoginPage> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.login),
-                label: const Text('ادخل'),
+                label: Text(t('ادخل', "Entrer", "Enter")),
               ),
               TextButton(
                   onPressed: () => setState(() => mode = null),
-                  child: const Text('رجوع')),
+                  child: Text(t('رجوع', "Retour", "Back"))),
             ],
             if (err != null)
               Padding(
