@@ -1,7 +1,7 @@
 {
-  "build": 1,
-  "version": "1.0.0",
-  "apk": "https://exemple.com/pointage.apk",
+  "build": 2,
+  "version": "1.0.1",
+  "apk": "https://github.com/chokri-ben-mahjoub/pointage_mobile/releases/download/v1.0.1/pointage.apk",
   "notes": {
     "ar": "",
     "fr": "",
