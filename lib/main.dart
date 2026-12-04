@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'i18n.dart';
 import 'login.dart';
+import 'update.dart';
 
 // ───────────────────────── Modèles & stockage ─────────────────────────
 
@@ -462,6 +463,13 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => checkForUpdate(context));
+  }
 
   @override
   Widget build(BuildContext context) {

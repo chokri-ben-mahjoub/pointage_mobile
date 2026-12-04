@@ -1,0 +1,11 @@
+{
+  "build": 1,
+  "version": "1.0.0",
+  "apk": "https://exemple.com/pointage.apk",
+  "notes": {
+    "ar": "",
+    "fr": "",
+    "en": ""
+  },
+  "force": false
+}
