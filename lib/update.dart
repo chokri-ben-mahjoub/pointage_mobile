@@ -40,36 +40,91 @@ Future<void> checkForUpdate(BuildContext context) async {
     final latest = (m['build'] as num?)?.toInt() ?? 0;
     final apk = m['apk'] as String?;
     if (latest <= current || apk == null || !context.mounted) return;
-    final notes = (m['notes'] as Map<String, dynamic>?)?[lang.code] as String?;
+    final raw = (m['notes'] as Map<String, dynamic>?)?[lang.code];
+    // Les nouveautés peuvent être un texte ou une liste ; on affiche des puces.
+    final notes = <String>[
+      if (raw is List) for (final n in raw) '$n',
+      if (raw is String)
+        for (final l in raw.split('\n')) l,
+    ].where((n) => n.trim().isNotEmpty).take(6).toList();
     final force = m['force'] == true;
     await showDialog(
       context: context,
-      barrierDismissible: !force,
-      builder: (ctx) => PopScope(
-        canPop: !force,
-        child: AlertDialog(
-          title: Text(t('نسخة جديدة متوفرة', 'Nouvelle version disponible',
-              'New version available')),
-          content: Text([
-            '${t('النسخة', 'Version', 'Version')} ${m['version'] ?? latest}',
-            if (notes != null && notes.isNotEmpty) notes,
-          ].join('\n\n')),
-          actions: [
-            if (!force)
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(t('موش توّا', 'Plus tard', 'Later')),
+      barrierDismissible: false,
+      barrierColor: const Color(0x73000000),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        final fg = scheme.onInverseSurface;
+        return PopScope(
+          canPop: !force,
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Material(
+                    elevation: 6,
+                    color: scheme.inverseSurface,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 14, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${t('نسخة جديدة متوفرة', 'Nouvelle version disponible', 'New version available')} · v${m['version'] ?? latest}',
+                            style: TextStyle(
+                                color: fg, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 4),
+                          for (final n in notes)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child:
+                                  Text('• $n', style: TextStyle(color: fg)),
+                            ),
+                          const SizedBox(height: 4),
+                          Text(
+                            t(
+                                'حدّث التطبيق باش تستفيد من الجديد.',
+                                'Mettez à jour pour profiter des nouveautés.',
+                                'Update to get the latest changes.'),
+                            style: TextStyle(color: fg),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Wrap(
+                              children: [
+                                if (!force)
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: Text(
+                                        t('موش توّا', 'Plus tard', 'Later')),
+                                  ),
+                                FilledButton(
+                                  onPressed: () {
+                                    launchUrl(Uri.parse(apk),
+                                        mode: LaunchMode.externalApplication);
+                                    if (!force) Navigator.pop(ctx);
+                                  },
+                                  child: Text(t(
+                                      'حدّث', 'Mettre à jour', 'Update')),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            FilledButton(
-              onPressed: () {
-                launchUrl(Uri.parse(apk), mode: LaunchMode.externalApplication);
-                if (!force) Navigator.pop(ctx);
-              },
-              child: Text(t('حدّث', 'Mettre à jour', 'Update')),
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   } catch (_) {}
 }
