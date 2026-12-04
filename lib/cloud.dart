@@ -1,3 +1,4 @@
+import 'i18n.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -70,16 +71,16 @@ class Cloud extends ChangeNotifier {
         case 'wrong-password':
         case 'user-not-found':
         case 'invalid-email':
-          return 'الإيميل ولا كلمة السر غالطة';
+          return t('الإيميل ولا كلمة السر غالطة', "E-mail ou mot de passe incorrect", "Wrong e-mail or password");
         case 'network-request-failed':
-          return 'ما فماش إنترنت';
+          return t('ما فماش إنترنت', "Pas de connexion internet", "No internet connection");
         case 'operation-not-allowed':
-          return 'طريقة الدخول هذي موش مفعّلة في Firebase';
+          return t('طريقة الدخول هذي موش مفعّلة في Firebase', "Cette méthode de connexion n'est pas activée dans Firebase", "This sign-in method is not enabled in Firebase");
         default:
-          return 'مشكل: ${e.code}';
+          return t('مشكل: ${e.code}', 'Problème : ${e.code}', 'Problem: ${e.code}');
       }
     }
-    return 'مشكل في الاتصال';
+    return t('مشكل في الاتصال', "Problème de connexion", "Connection problem");
   }
 
   // ── مقاول ──
@@ -104,7 +105,7 @@ class Cloud extends ChangeNotifier {
       return null;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'invalid-credential' || e.code == 'wrong-password') {
-        return 'الكود السري غالط';
+        return t('الكود السري غالط', "Code secret incorrect", "Wrong secret code");
       }
       return _msg(e);
     } catch (e) {
@@ -166,7 +167,7 @@ class Cloud extends ChangeNotifier {
         await FirebaseAuth.instance.signInAnonymously();
       }
       final d = await _db.collection('accounts').doc(code).get();
-      return d.exists ? null : 'الكود غالط';
+      return d.exists ? null : t('الكود غالط', "Code incorrect", "Wrong code");
     } catch (e) {
       return _msg(e);
     }

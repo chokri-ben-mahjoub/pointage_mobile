@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
+import 'i18n.dart';
 import 'login.dart';
 
 // ───────────────────────── Modèles & stockage ─────────────────────────
@@ -372,6 +373,8 @@ final store = Store();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('fr');
+  await initializeDateFormatting('en');
+  await lang.load();
   await store.load();
   await session.load();
   await cloud.init();
@@ -431,19 +434,23 @@ class PointageApp extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'الحضور',
-    debugShowCheckedModeBanner: false,
-    theme: _theme(Brightness.light),
-    darkTheme: _theme(Brightness.dark),
-    locale: const Locale('ar', 'TN'),
-    supportedLocales: const [Locale('ar', 'TN')],
-    localizationsDelegates: const [
-      _DatesDelegate(),
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    home: const Gate(),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: lang,
+    builder: (_, _) => MaterialApp(
+      title: t('الحضور', 'Présence', 'Attendance'),
+      debugShowCheckedModeBanner: false,
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
+      locale: lang.locale,
+      supportedLocales: const [Locale('ar', 'TN'), Locale('fr'), Locale('en')],
+      localizationsDelegates: const [
+        _DatesDelegate(),
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const Gate(),
+    ),
   );
 }
 
@@ -462,32 +469,32 @@ class _ShellState extends State<Shell> {
     final owner = !store.readOnly;
     final dests = <NavigationDestination>[
       if (owner)
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.fact_check_outlined),
           selectedIcon: Icon(Icons.fact_check),
-          label: 'الحضور',
+          label: t('الحضور', "Présence", "Attendance"),
         ),
-      const NavigationDestination(
+      NavigationDestination(
         icon: Icon(Icons.payments_outlined),
         selectedIcon: Icon(Icons.payments),
-        label: 'الحساب',
+        label: t('الحساب', "Comptes", "Accounts"),
       ),
-      const NavigationDestination(
+      NavigationDestination(
         icon: Icon(Icons.calendar_month_outlined),
         selectedIcon: Icon(Icons.calendar_month),
-        label: 'التقويم',
+        label: t('التقويم', "Calendrier", "Calendar"),
       ),
       if (!owner)
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.person_outline),
           selectedIcon: Icon(Icons.person),
-          label: 'ملفي',
+          label: t('ملفي', "Mon profil", "My profile"),
         ),
       if (owner)
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.groups_outlined),
           selectedIcon: Icon(Icons.groups),
-          label: 'العمال',
+          label: t('العمال', "Ouvriers", "Workers"),
         ),
     ];
     if (tab >= dests.length) tab = 0;
@@ -628,7 +635,7 @@ class _PointagePageState extends State<PointagePage> {
       initialDate: date,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
-      locale: const Locale('ar', 'TN'),
+      locale: lang.locale,
     );
     if (r != null) setState(() => date = r);
   }
@@ -713,12 +720,12 @@ class _PointagePageState extends State<PointagePage> {
     final half = store.workers
         .where((w) => store.value(date, w.id) == 0.5)
         .length;
-    final label = DateFormat('EEEE dd/MM/yyyy', 'fr').format(date);
+    final label = DateFormat('EEEE dd/MM/yyyy', lang.dateLocale).format(date);
     return Column(
       children: [
         GradientHeader(
-          title: 'الحضور',
-          subtitle: '$full نهار كامل · $half نص نهار',
+          title: t('الحضور', "Présence", "Attendance"),
+          subtitle: t('$full نهار كامل · $half نص نهار', '$full journées complètes · $half demi-journées', '$full full days · $half half days'),
           child: Row(
             children: [
               IconButton(
@@ -775,8 +782,8 @@ class _PointagePageState extends State<PointagePage> {
                       Expanded(
                         child: Text(
                           selecting
-                              ? 'محدّدين: ${sel.length} — اختار الحالة:'
-                              : 'الكل مرة وحدة:',
+                              ? t('محدّدين: ${sel.length} — اختار الحالة:', 'Sélectionnés : ${sel.length} — choisissez le statut :', 'Selected: ${sel.length} — choose status:')
+                              : t('الكل مرة وحدة:', "Tous en une fois :", "All at once:"),
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -789,17 +796,17 @@ class _PointagePageState extends State<PointagePage> {
                               sel.addAll(store.workers.map((w) => w.id));
                             }
                           }),
-                          child: const Text('الكل'),
+                          child: Text(t('الكل', "Tous", "All")),
                         ),
                         TextButton(
                           onPressed: exitSelecting,
-                          child: const Text('إلغاء'),
+                          child: Text(t('إلغاء', "Annuler", "Cancel")),
                         ),
                       ] else
                         TextButton.icon(
                           onPressed: () => setState(() => selecting = true),
                           icon: const Icon(Icons.checklist, size: 18),
-                          label: const Text('حدّد شوية عباد'),
+                          label: Text(t('حدّد شوية عباد', "Sélectionner des ouvriers", "Select workers")),
                         ),
                     ],
                   ),
@@ -807,13 +814,13 @@ class _PointagePageState extends State<PointagePage> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    _bulk(selecting ? 'كامل' : 'الكل كامل', Icons.done_all, 1),
+                    _bulk(selecting ? t('كامل', "Complet", "Full") : t('الكل كامل', "Tous complets", "All full"), Icons.done_all, 1),
                     _bulk(
-                      selecting ? 'نص نهار' : 'الكل نص نهار',
+                      selecting ? t('نص نهار', "Demi-journée", "Half day") : t('الكل نص نهار', "Tous demi-journée", "All half day"),
                       Icons.timelapse,
                       0.5,
                     ),
-                    _bulk(selecting ? 'غايب' : 'مسح', Icons.clear_all, 0),
+                    _bulk(selecting ? t('غايب', "Absent", "Absent") : t('مسح', "Effacer", "Clear"), Icons.clear_all, 0),
                   ],
                 ),
               ],
@@ -821,7 +828,7 @@ class _PointagePageState extends State<PointagePage> {
           ),
         Expanded(
           child: store.workers.isEmpty
-              ? const EmptyState('ما فماش عمال.\nزيد عامل من تبويب «العمال».')
+              ? EmptyState(t('ما فماش عمال.\nزيد عامل من تبويب «العمال».', "Aucun ouvrier.\nAjoutez-en depuis l'onglet « Ouvriers ».", "No workers.\nAdd one from the \"Workers\" tab."))
               : ListView.separated(
                   padding: const EdgeInsets.all(16),
                   itemCount: store.workers.length,
@@ -836,8 +843,8 @@ class _PointagePageState extends State<PointagePage> {
                         ? Colors.orange
                         : Colors.redAccent;
                     final statusText = v == 1
-                        ? 'كامل'
-                        : (v == 0.5 ? 'نص نهار' : 'غايب');
+                        ? t('كامل', "Complet", "Full")
+                        : (v == 0.5 ? t('نص نهار', "Demi-journée", "Half day") : t('غايب', "Absent", "Absent"));
                     return Card(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(22),
@@ -920,7 +927,7 @@ class _PointagePageState extends State<PointagePage> {
                               else ...[
                                 _choice(
                                   context,
-                                  'غايب',
+                                  t('غايب', "Absent", "Absent"),
                                   0,
                                   v,
                                   Colors.redAccent,
@@ -929,7 +936,7 @@ class _PointagePageState extends State<PointagePage> {
                                 const SizedBox(width: 6),
                                 _choice(
                                   context,
-                                  'نص نهار',
+                                  t('نص نهار', "Demi-journée", "Half day"),
                                   0.5,
                                   v,
                                   Colors.orange,
@@ -938,7 +945,7 @@ class _PointagePageState extends State<PointagePage> {
                                 const SizedBox(width: 6),
                                 _choice(
                                   context,
-                                  'كامل',
+                                  t('كامل', "Complet", "Full"),
                                   1,
                                   v,
                                   Colors.green,
@@ -965,9 +972,9 @@ Future<DateTime?> pickDate(BuildContext c, DateTime initial) => showDatePicker(
     initialDate: initial,
     firstDate: DateTime(2020),
     lastDate: DateTime(2100),
-    locale: const Locale('ar', 'TN'));
+    locale: lang.locale);
 
-final _fmtDate = DateFormat('dd/MM/yyyy', 'fr');
+DateFormat get _fmtDate => DateFormat('dd/MM/yyyy', lang.dateLocale);
 
 class RecapPage extends StatelessWidget {
   const RecapPage({super.key});
@@ -983,8 +990,8 @@ class RecapPage extends StatelessWidget {
 
     return Column(children: [
       GradientHeader(
-        title: 'الحساب',
-        subtitle: store.readOnly ? 'الحساب متاعك' : 'من أقدم نهار حتى اليوم',
+        title: t('الحساب', "Comptes", "Accounts"),
+        subtitle: store.readOnly ? t('الحساب متاعك', "Votre compte", "Your account") : t('من أقدم نهار حتى اليوم', "Depuis le premier jour jusqu'à aujourd'hui", "From the first day until today"),
         action: IconButton(
             onPressed: () => _settings(context),
             icon: const Icon(Icons.tune, color: Colors.white)),
@@ -995,7 +1002,7 @@ class RecapPage extends StatelessWidget {
                   fontSize: 34,
                   fontWeight: FontWeight.w700)),
           Text(
-              'باقي للعباد (كريدي) · اللي تخلّص ${money(paid)} ${store.currency}',
+              t('باقي للعباد (كريدي) · اللي تخلّص ${money(paid)} ${store.currency}', 'Reste dû aux ouvriers (crédit) · Déjà payé ${money(paid)} ${store.currency}', 'Owed to workers (credit) · Already paid ${money(paid)} ${store.currency}'),
               style: const TextStyle(color: Colors.white70, fontSize: 12)),
         ]),
       ),
@@ -1007,13 +1014,13 @@ class RecapPage extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: () => _autoPay(context),
               icon: const Icon(Icons.auto_awesome),
-              label: const Text('دفع تلقائي حسب الفلوس'),
+              label: Text(t('دفع تلقائي حسب الفلوس', "Paiement automatique selon l'argent", "Auto-pay from cash")),
             ),
           ),
         ),
       Expanded(
         child: store.workers.isEmpty
-            ? const EmptyState('ما فماش عمال.')
+            ? EmptyState(t('ما فماش عمال.', "Aucun ouvrier.", "No workers."))
             : ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: store.workers.length,
@@ -1030,8 +1037,8 @@ class RecapPage extends StatelessWidget {
                       ? Colors.orange.shade800
                       : (bal < -0.001 ? Colors.blue : Colors.green);
                   final label = bal > 0.001
-                      ? 'باقي له'
-                      : (bal < -0.001 ? 'سلف' : 'خالص ✓');
+                      ? t('باقي له', "Reste dû", "Balance due")
+                      : (bal < -0.001 ? t('سلف', "Avance", "Advance") : t('خالص ✓', "Payé ✓", "Paid ✓"));
                   return Card(
                     child: ListTile(
                       isThreeLine: true,
@@ -1041,7 +1048,7 @@ class RecapPage extends StatelessWidget {
                       title: Text(w.name,
                           style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
-                          '$nf كامل · $nh نص نهار\nكسب ${money(earned)} · خلّص ${money(paidW)}\n${through == null ? 'ما تخلّص حتى نهار' : 'مخلّص حتى ${_fmtDate.format(through)}'}'),
+                          t('$nf كامل · $nh نص نهار\nكسب ${money(earned)} · خلّص ${money(paidW)}\n${through == null ? 'ما تخلّص حتى نهار' : 'مخلّص حتى ${_fmtDate.format(through)}'}', '$nf complets · $nh demi-journées\nGagné ${money(earned)} · Payé ${money(paidW)}\n${through == null ? 'Aucun jour payé' : 'Payé jusqu\'au ${_fmtDate.format(through)}'}', '$nf full · $nh half days\nEarned ${money(earned)} · Paid ${money(paidW)}\n${through == null ? 'No day paid yet' : 'Paid until ${_fmtDate.format(through)}'}')),
                       onTap: () => _workerSheet(context, w),
                       trailing: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -1079,7 +1086,7 @@ class RecapPage extends StatelessWidget {
         final plan = store.autoPlan(cash);
         final used = plan.values.fold<double>(0, (s, x) => s + x);
         return AlertDialog(
-          title: const Text('دفع تلقائي'),
+          title: Text(t('دفع تلقائي', "Paiement automatique", "Auto payment")),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
@@ -1091,7 +1098,7 @@ class RecapPage extends StatelessWidget {
                       const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => set(() {}),
                   decoration: InputDecoration(
-                    labelText: 'الفلوس اللي عند الجيران (${store.currency})',
+                    labelText: t('الفلوس اللي عند الجيران (${store.currency})', 'Argent disponible (${store.currency})', 'Cash available (${store.currency})'),
                     prefixIcon: const Icon(Icons.account_balance_wallet),
                   ),
                 ),
@@ -1102,20 +1109,20 @@ class RecapPage extends StatelessWidget {
                     if (d != null) set(() => date = d);
                   },
                   icon: const Icon(Icons.event),
-                  label: Text('نهار الخلاص: ${_fmtDate.format(date)}'),
+                  label: Text(t('نهار الخلاص: ${_fmtDate.format(date)}', 'Date de paiement : ${_fmtDate.format(date)}', 'Payment date: ${_fmtDate.format(date)}')),
                 ),
                 const SizedBox(height: 8),
                 if (cash > 0) ...[
                   for (final w in store.workers)
                     if ((plan[w.id] ?? 0) > 0) _planRow(w, plan[w.id]!),
                   if (used == 0)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(8),
-                      child: Text('ما فماش حاجة تتخلّص (الكل خالص ولا المبلغ صغير برشا)'),
+                      child: Text(t('ما فماش حاجة تتخلّص (الكل خالص ولا المبلغ صغير برشا)', 'Rien à payer (tout est payé ou montant trop petit)', 'Nothing to pay (all paid or amount too small)')),
                     ),
                   const Divider(),
                   Text(
-                      'اللي يتخلّص: ${money(used)} · فاضل: ${money(cash - used)} ${store.currency}',
+                      t('اللي يتخلّص: ${money(used)} · فاضل: ${money(cash - used)} ${store.currency}', 'À payer : ${money(used)} · Reste : ${money(cash - used)} ${store.currency}', 'To pay: ${money(used)} · Left: ${money(cash - used)} ${store.currency}'),
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                 ],
               ]),
@@ -1124,7 +1131,7 @@ class RecapPage extends StatelessWidget {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء')),
+                child: Text(t('إلغاء', "Annuler", "Cancel"))),
             FilledButton(
               onPressed: used > 0
                   ? () {
@@ -1134,7 +1141,7 @@ class RecapPage extends StatelessWidget {
                       Navigator.pop(ctx);
                     }
                   : null,
-              child: const Text('ادفع'),
+              child: Text(t('ادفع', "Payer", "Pay")),
             ),
           ],
         );
@@ -1150,7 +1157,7 @@ class RecapPage extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       title: Text(w.name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(
-          '${through == null ? 'ما كمّل حتى نهار' : 'يغطّي حتى ${_fmtDate.format(through)}'}\nيبقى له: ${money(after < 0 ? 0 : after)}'),
+          t('${through == null ? 'ما كمّل حتى نهار' : 'يغطّي حتى ${_fmtDate.format(through)}'}\nيبقى له: ${money(after < 0 ? 0 : after)}', '${through == null ? 'Ne couvre aucun jour' : 'Couvre jusqu\'au ${_fmtDate.format(through)}'}\nReste dû : ${money(after < 0 ? 0 : after)}', '${through == null ? 'Covers no full day' : 'Covers until ${_fmtDate.format(through)}'}\nBalance: ${money(after < 0 ? 0 : after)}')),
       trailing: Text('+${money(amt)}',
           style: const TextStyle(
               color: Colors.green, fontWeight: FontWeight.w700, fontSize: 16)),
@@ -1195,9 +1202,9 @@ class RecapPage extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 20, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
-                    line('كسب (الجملة)', '${money(earned)} ${store.currency}'),
-                    line('خلّص', '${money(paid)} ${store.currency}'),
-                    line(bal >= 0 ? 'باقي له (كريدي)' : 'سلف عليه',
+                    line(t('كسب (الجملة)', "Gains (total)", "Earned (total)"), '${money(earned)} ${store.currency}'),
+                    line(t('خلّص', "Payé", "Paid"), '${money(paid)} ${store.currency}'),
+                    line(bal >= 0 ? t('باقي له (كريدي)', "Reste dû (crédit)", "Balance due (credit)") : t('سلف عليه', "Avance prise", "Advance taken"),
                         '${money(bal.abs())} ${store.currency}',
                         bal > 0.001 ? Colors.orange.shade800 : Colors.green),
                     if (!store.readOnly) ...[
@@ -1207,7 +1214,7 @@ class RecapPage extends StatelessWidget {
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
-                          labelText: 'خلاص جديد (${store.currency})',
+                          labelText: t('خلاص جديد (${store.currency})', 'Nouveau paiement (${store.currency})', 'New payment (${store.currency})'),
                           prefixIcon: const Icon(Icons.payments)),
                     ),
                     const SizedBox(height: 8),
@@ -1231,13 +1238,13 @@ class RecapPage extends StatelessWidget {
                           store.addPayment(w.id, a, date);
                           amountC.clear();
                         },
-                        child: const Text('سجّل'),
+                        child: Text(t('سجّل', "Enregistrer", "Save")),
                       ),
                     ]),
                     ],
                     if (pays.isNotEmpty) ...[
                       const Divider(height: 24),
-                      const Text('الخلاصات اللي تعدّت',
+                      Text(t('الخلاصات اللي تعدّت', "Paiements passés", "Past payments"),
                           style: TextStyle(fontWeight: FontWeight.w600)),
                       for (final p in pays)
                         ListTile(
@@ -1270,18 +1277,20 @@ class RecapPage extends StatelessWidget {
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (ctx, set) => store.readOnly ? _workerSettings(ctx) : AlertDialog(
-          title: const Text('الإعدادات'),
+          title: Text(t('الإعدادات', "Paramètres", "Settings")),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: cur,
-                decoration: const InputDecoration(labelText: 'العملة'),
+                decoration: InputDecoration(labelText: t('العملة', "Devise", "Currency")),
               ),
               const SizedBox(height: 16),
-              const Align(
+              const LangPicker(),
+              const SizedBox(height: 16),
+              Align(
                 alignment: Alignment.centerLeft,
-                child: Text('قرّب المبالغ لـ :'),
+                child: Text(t('قرّب المبالغ لـ :', "Arrondir les montants à :", "Round amounts to:")),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -1306,7 +1315,7 @@ class RecapPage extends StatelessWidget {
                 Navigator.pop(ctx);
                 logout();
               },
-              child: const Text('خروج'),
+              child: Text(t('خروج', "Déconnexion", "Log out")),
             ),
             FilledButton(
               onPressed: () {
@@ -1315,7 +1324,7 @@ class RecapPage extends StatelessWidget {
                 );
                 Navigator.pop(ctx);
               },
-              child: const Text('موافق'),
+              child: Text(t('موافق', "OK", "OK")),
             ),
           ],
         ),
@@ -1334,18 +1343,18 @@ Future<String?> pickPhoto(BuildContext context, String? current) async {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
           leading: const Icon(Icons.photo_camera),
-          title: const Text('صوّر'),
+          title: Text(t('صوّر', "Prendre une photo", "Take a photo")),
           onTap: () => Navigator.pop(ctx, 'camera'),
         ),
         ListTile(
           leading: const Icon(Icons.photo_library),
-          title: const Text('اختار من الصور'),
+          title: Text(t('اختار من الصور', "Choisir dans la galerie", "Choose from gallery")),
           onTap: () => Navigator.pop(ctx, 'gallery'),
         ),
         if (current != null)
           ListTile(
             leading: const Icon(Icons.delete_outline),
-            title: const Text('فسخ الصورة'),
+            title: Text(t('فسخ الصورة', "Supprimer la photo", "Remove photo")),
             onTap: () => Navigator.pop(ctx, 'remove'),
           ),
       ]),
@@ -1394,14 +1403,14 @@ Future<void> confirmLogout(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('تخرج من التطبيق؟'),
+      title: Text(t('تخرج من التطبيق؟', "Quitter l'application ?", "Leave the app?")),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء')),
+            child: Text(t('إلغاء', "Annuler", "Cancel"))),
         FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('خروج')),
+            child: Text(t('خروج', "Déconnexion", "Log out"))),
       ],
     ),
   );
@@ -1421,7 +1430,7 @@ void editWorker(BuildContext context, [Worker? w]) {
     context: context,
     builder: (_) => StatefulBuilder(
       builder: (ctx, set) => AlertDialog(
-        title: Text(w == null ? 'عامل جديد' : 'البروفيل'),
+        title: Text(w == null ? t('عامل جديد', "Nouvel ouvrier", "New worker") : t('البروفيل', "Profil", "Profile")),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1432,7 +1441,7 @@ void editWorker(BuildContext context, [Worker? w]) {
                   set(() => photo = p);
                 },
                 child: Stack(children: [
-                  bigAvatar(ctx, name.text.isEmpty ? '؟' : name.text, photo),
+                  bigAvatar(ctx, name.text.isEmpty ? '?' : name.text, photo),
                   Positioned(
                     bottom: 0,
                     right: 0,
@@ -1450,8 +1459,8 @@ void editWorker(BuildContext context, [Worker? w]) {
                 controller: name,
                 textCapitalization: TextCapitalization.words,
                 onChanged: (_) => set(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'الاسم',
+                decoration: InputDecoration(
+                  labelText: t('الاسم', "Nom", "Name"),
                   prefixIcon: Icon(Icons.person),
                 ),
               ),
@@ -1460,8 +1469,8 @@ void editWorker(BuildContext context, [Worker? w]) {
                 controller: rate,
                 keyboardType: kb,
                 decoration: InputDecoration(
-                  labelText: 'ثمن النهار الكامل (${store.currency})',
-                  helperText: w == null ? 'نص النهار يتحسب وحدو (النصف)' : null,
+                  labelText: t('ثمن النهار الكامل (${store.currency})', 'Prix journée complète (${store.currency})', 'Full day rate (${store.currency})'),
+                  helperText: w == null ? t('نص النهار يتحسب وحدو (النصف)', 'La demi-journée est calculée seule (moitié)', 'Half day is calculated automatically (half)') : null,
                   prefixIcon: const Icon(Icons.wb_sunny),
                 ),
                 onChanged: (_) {
@@ -1478,7 +1487,7 @@ void editWorker(BuildContext context, [Worker? w]) {
                   controller: half,
                   keyboardType: kb,
                   decoration: InputDecoration(
-                    labelText: 'ثمن نص النهار (${store.currency})',
+                    labelText: t('ثمن نص النهار (${store.currency})', 'Prix demi-journée (${store.currency})', 'Half day rate (${store.currency})'),
                     prefixIcon: const Icon(Icons.timelapse),
                   ),
                 ),
@@ -1489,7 +1498,7 @@ void editWorker(BuildContext context, [Worker? w]) {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('إلغاء'),
+            child: Text(t('إلغاء', "Annuler", "Cancel")),
           ),
           FilledButton(
             onPressed: () {
@@ -1505,7 +1514,7 @@ void editWorker(BuildContext context, [Worker? w]) {
               store.saveWorker(worker);
               Navigator.pop(ctx);
             },
-            child: const Text('سجّل'),
+            child: Text(t('سجّل', "Enregistrer", "Save")),
           ),
         ],
       ),
@@ -1527,7 +1536,7 @@ class ProfilePage extends StatelessWidget {
               Text(v, style: const TextStyle(fontWeight: FontWeight.w700)),
         );
     return Column(children: [
-      const GradientHeader(title: 'ملفي'),
+      GradientHeader(title: t('ملفي', "Mon profil", "My profile")),
       Expanded(
         child: ListView(padding: const EdgeInsets.all(20), children: [
           if (w != null) ...[
@@ -1541,22 +1550,22 @@ class ProfilePage extends StatelessWidget {
             const SizedBox(height: 16),
             Card(
               child: Column(children: [
-                line(Icons.wb_sunny, 'نهار كامل',
+                line(Icons.wb_sunny, t('نهار كامل', "Journée complète", "Full day"),
                     '${money(w.rate)} ${store.currency}'),
                 if (w.halfRate != null)
-                  line(Icons.timelapse, 'نص نهار',
+                  line(Icons.timelapse, t('نص نهار', "Demi-journée", "Half day"),
                       '${money(w.half)} ${store.currency}'),
                 if (session.code != null)
-                  line(Icons.key, 'الكود', session.code!),
+                  line(Icons.key, t('الكود', "Code", "Code"), session.code!),
               ]),
             ),
           ] else
-            const EmptyState('ما لقينا حسابك. اطلب من المقاول.'),
+            EmptyState(t('ما لقينا حسابك. اطلب من المقاول.', "Compte introuvable. Demandez à l'entrepreneur.", "Account not found. Ask the contractor.")),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () => confirmLogout(context),
             icon: const Icon(Icons.logout),
-            label: const Text('خروج'),
+            label: Text(t('خروج', "Déconnexion", "Log out")),
           ),
         ]),
       ),
@@ -1571,16 +1580,16 @@ class WorkersPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('تفسخ ${w.name} ؟'),
-        content: const Text('تاريخ الحضور متاعو يتفسخ زادة.'),
+        title: Text(t('تفسخ ${w.name} ؟', 'Supprimer ${w.name} ?', 'Delete ${w.name}?')),
+        content: Text(t('تاريخ الحضور متاعو يتفسخ زادة.', "Son historique de présence sera aussi supprimé.", "Their attendance history will be deleted too.")),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(t('إلغاء', "Annuler", "Cancel")),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('فسخ'),
+            child: Text(t('فسخ', "Supprimer", "Delete")),
           ),
         ],
       ),
@@ -1595,23 +1604,23 @@ class WorkersPage extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => editWorker(context),
         icon: const Icon(Icons.person_add),
-        label: const Text('زيد عامل'),
+        label: Text(t('زيد عامل', "Ajouter un ouvrier", "Add worker")),
       ),
       body: Column(
         children: [
           GradientHeader(
-            title: 'العمال',
+            title: t('العمال', "Ouvriers", "Workers"),
             subtitle:
-                '${store.workers.length} عامل · ${cloud.available && cloud.user != null ? (cloud.error == null ? 'متزامن ☁️' : 'مشكل في المزامنة') : 'محلّي فقط'}',
+                '${store.workers.length} ${t('عامل', 'ouvriers', 'workers')} · ${cloud.available && cloud.user != null ? (cloud.error == null ? t('متزامن ☁️', 'Synchronisé ☁️', 'Synced ☁️') : t('مشكل في المزامنة', 'Erreur de synchro', 'Sync problem')) : t('محلّي فقط', 'Local seulement', 'Local only')}',
             action: IconButton(
-              tooltip: 'خروج',
+              tooltip: t('خروج', "Déconnexion", "Log out"),
               onPressed: () => confirmLogout(context),
               icon: const Icon(Icons.logout, color: Colors.white),
             ),
           ),
           Expanded(
             child: store.workers.isEmpty
-                ? const EmptyState('إضغط على «زيد عامل» باش تزيد أول عامل.')
+                ? EmptyState(t('إضغط على «زيد عامل» باش تزيد أول عامل.', "Appuyez sur « Ajouter un ouvrier » pour ajouter le premier.", "Tap \"Add worker\" to add the first one."))
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                     itemCount: store.workers.length,
@@ -1635,22 +1644,22 @@ class WorkersPage extends StatelessWidget {
                             children: [
                               Text(
                                 w.halfRate == null
-                                    ? '${money(w.rate)} ${store.currency} / نهار'
-                                    : 'كامل ${money(w.rate)} · نص ${money(w.half)} ${store.currency}',
+                                    ? '${money(w.rate)} ${store.currency} / ${t('نهار', 'jour', 'day')}'
+                                    : t('كامل ${money(w.rate)} · نص ${money(w.half)} ${store.currency}', 'Complet ${money(w.rate)} · Demi ${money(w.half)} ${store.currency}', 'Full ${money(w.rate)} · Half ${money(w.half)} ${store.currency}'),
                               ),
                               InkWell(
                                 onTap: () {
                                   Clipboard.setData(ClipboardData(text: w.code));
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text('تنسخ الكود ${w.code}'),
+                                      content: Text(t('تنسخ الكود ${w.code}', 'Code copié ${w.code}', 'Code copied ${w.code}')),
                                     ),
                                   );
                                 },
                                 child: Padding(
                                   padding: const EdgeInsets.only(top: 4),
                                   child: Text(
-                                    'الكود: ${w.code}  ⧉',
+                                    '${t('الكود', 'Code', 'Code')}: ${w.code}  ⧉',
                                     textDirection: ui.TextDirection.ltr,
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
@@ -1691,7 +1700,11 @@ class _CalendarPageState extends State<CalendarPage> {
   void shift(int n) =>
       setState(() => month = DateTime(month.year, month.month + n));
 
-  static const _heads = ['إث', 'ثل', 'أر', 'خم', 'جم', 'سب', 'أح'];
+  List<String> get _heads => lang.code == 'ar'
+      ? ['إث', 'ثل', 'أر', 'خم', 'جم', 'سب', 'أح']
+      : lang.code == 'fr'
+          ? ['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di']
+          : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
   @override
   Widget build(BuildContext context) {
@@ -1719,13 +1732,13 @@ class _CalendarPageState extends State<CalendarPage> {
       }
     }
 
-    final title = DateFormat('MMMM yyyy', 'fr').format(month);
+    final title = DateFormat('MMMM yyyy', lang.dateLocale).format(month);
     final today = DateUtils.dateOnly(DateTime.now());
 
     return Column(children: [
       GradientHeader(
-        title: 'التقويم',
-        subtitle: '$nFull نهار كامل · $nHalf نص نهار في الشهر',
+        title: t('التقويم', "Calendrier", "Calendar"),
+        subtitle: t('$nFull نهار كامل · $nHalf نص نهار في الشهر', '$nFull journées complètes · $nHalf demi-journées ce mois', '$nFull full days · $nHalf half days this month'),
         child: Column(children: [
           Row(children: [
             IconButton(
@@ -1745,8 +1758,8 @@ class _CalendarPageState extends State<CalendarPage> {
           ]),
           const SizedBox(height: 6),
           Row(children: [
-            _stat('كسب', '${money(earned)} ${store.currency}'),
-            _stat('باقي ما تخلّصش', '${money(unpaid)} ${store.currency}'),
+            _stat(t('كسب', "Gains", "Earned"), '${money(earned)} ${store.currency}'),
+            _stat(t('باقي ما تخلّصش', "Reste à payer", "Still unpaid"), '${money(unpaid)} ${store.currency}'),
           ]),
         ]),
       ),
@@ -1781,13 +1794,13 @@ class _CalendarPageState extends State<CalendarPage> {
             ),
             const SizedBox(height: 12),
             Wrap(spacing: 14, runSpacing: 6, children: [
-              _legend(Colors.green, 'نهار كامل'),
-              _legend(Colors.orange, 'نص نهار'),
-              _legend(Colors.green.shade700, 'مخلّص ✓'),
-              _legend(Colors.redAccent, 'باقي ما تخلّصش'),
+              _legend(Colors.green, t('نهار كامل', "Journée complète", "Full day")),
+              _legend(Colors.orange, t('نص نهار', "Demi-journée", "Half day")),
+              _legend(Colors.green.shade700, t('مخلّص ✓', "Payé ✓", "Paid ✓")),
+              _legend(Colors.redAccent, t('باقي ما تخلّصش', "Reste à payer", "Still unpaid")),
             ]),
             const SizedBox(height: 8),
-            Text('اضغط على نهار باش تشوف التفاصيل',
+            Text(t('اضغط على نهار باش تشوف التفاصيل', "Appuyez sur un jour pour les détails", "Tap a day for details"),
                 style: TextStyle(
                     fontSize: 12, color: Theme.of(context).hintColor)),
           ]),
@@ -1913,7 +1926,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
   /// Fenêtre d'un jour : on peut y modifier le pointage de chaque employé.
   void _daySheet(BuildContext context, DateTime date) {
-    final label = DateFormat('EEEE dd/MM/yyyy', 'fr').format(date);
+    final label = DateFormat('EEEE dd/MM/yyyy', lang.dateLocale).format(date);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1939,8 +1952,8 @@ class _CalendarPageState extends State<CalendarPage> {
                 ? Colors.green.shade700
                 : (partial ? Colors.orange.shade800 : Colors.redAccent);
             final info = v == 0
-                ? 'غايب'
-                : '${money(amount)} · ${paid ? 'مخلّص ✓' : (partial ? 'باقي ${money(left)}' : 'ما تخلّصش')}';
+                ? t('غايب', "Absent", "Absent")
+                : '${money(amount)} · ${paid ? t('مخلّص ✓', 'Payé ✓', 'Paid ✓') : (partial ? t('باقي ${money(left)}', 'Reste ${money(left)}', 'Left ${money(left)}') : t('ما تخلّصش', 'Non payé', 'Unpaid'))}';
             rows.add(Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
@@ -1963,11 +1976,11 @@ class _CalendarPageState extends State<CalendarPage> {
                       ]),
                 ),
                 if (!store.readOnly) ...[
-                _pick('غايب', 0, v, Colors.redAccent,
+                _pick(t('غايب', "Absent", "Absent"), 0, v, Colors.redAccent,
                     () => store.mark(date, w.id, 0)),
-                _pick('نص', 0.5, v, Colors.orange,
+                _pick(t('نص', "Demi", "Half"), 0.5, v, Colors.orange,
                     () => store.mark(date, w.id, 0.5)),
-                _pick('كامل', 1, v, Colors.green,
+                _pick(t('كامل', "Complet", "Full"), 1, v, Colors.green,
                     () => store.mark(date, w.id, 1)),
                 ],
               ]),
@@ -1986,14 +1999,14 @@ class _CalendarPageState extends State<CalendarPage> {
                             fontSize: 18, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
                     Text(
-                        'الجملة: ${money(total)} · باقي ما تخلّصش: ${money(rest)} ${store.currency}',
+                        t('الجملة: ${money(total)} · باقي ما تخلّصش: ${money(rest)} ${store.currency}', 'Total : ${money(total)} · Reste à payer : ${money(rest)} ${store.currency}', 'Total: ${money(total)} · Unpaid: ${money(rest)} ${store.currency}'),
                         style: TextStyle(color: Theme.of(ctx).hintColor)),
                     const SizedBox(height: 8),
                     if (!store.readOnly) Row(children: [
                       for (final e in [
-                        ('الكل كامل', 1.0),
-                        ('الكل نص', 0.5),
-                        ('مسح', 0.0),
+                        (t('الكل كامل', "Tous complets", "All full"), 1.0),
+                        (t('الكل نص', "Tous demi", "All half"), 0.5),
+                        (t('مسح', "Effacer", "Clear"), 0.0),
                       ])
                         Expanded(
                           child: Padding(
@@ -2010,7 +2023,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     ]),
                     const Divider(height: 20),
                     if (rows.isEmpty)
-                      const Text('ما فماش عمال.')
+                      Text(t('ما فماش عمال.', "Aucun ouvrier.", "No workers."))
                     else
                       ...rows,
                   ],
@@ -2025,17 +2038,21 @@ class _CalendarPageState extends State<CalendarPage> {
 }
 
 AlertDialog _workerSettings(BuildContext ctx) => AlertDialog(
-      title: const Text('الإعدادات'),
-      content: const Text('داخل كـ عامل (قراءة فقط).'),
+      title: Text(t('الإعدادات', "Paramètres", "Settings")),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const LangPicker(),
+        const SizedBox(height: 16),
+        Text(t('داخل كـ عامل (قراءة فقط).', "Connecté en tant qu'ouvrier (lecture seule).", "Logged in as worker (read only).")),
+      ]),
       actions: [
         TextButton(
           onPressed: () {
             Navigator.pop(ctx);
             logout();
           },
-          child: const Text('خروج'),
+          child: Text(t('خروج', "Déconnexion", "Log out")),
         ),
         FilledButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('موافق')),
+            onPressed: () => Navigator.pop(ctx), child: Text(t('موافق', "OK", "OK"))),
       ],
     );
