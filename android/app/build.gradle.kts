@@ -53,7 +53,10 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // Sans key.properties : clé debug (~/.android/debug.keystore), la même que
+            // les APK déjà installés -> la mise à jour garde les données.
+            signingConfig = if (rootProject.file("key.properties").exists())
+                signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 }
