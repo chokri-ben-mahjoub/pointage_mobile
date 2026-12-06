@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:ota_update/ota_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'i18n.dart';
 
@@ -48,6 +48,31 @@ Future<void> checkForUpdate(BuildContext context) async {
         for (final l in raw.split('\n')) l,
     ].where((n) => n.trim().isNotEmpty).take(6).toList();
     final force = m['force'] == true;
+    // null = pas démarré ; 0..100 = téléchargement ; -1 = erreur ; 101 = installation
+    final progress = ValueNotifier<int?>(null);
+    void startUpdate() {
+      progress.value = 0;
+      try {
+        OtaUpdate()
+            .execute(apk, destinationFilename: 'pointage.apk')
+            .listen((e) {
+          switch (e.status) {
+            case OtaStatus.DOWNLOADING:
+              progress.value = int.tryParse(e.value ?? '') ?? 0;
+              break;
+            case OtaStatus.INSTALLING:
+              progress.value = 101;
+              break;
+            case OtaStatus.INSTALLATION_DONE:
+              break;
+            default:
+              progress.value = -1;
+          }
+        }, onError: (_) => progress.value = -1);
+      } catch (_) {
+        progress.value = -1;
+      }
+    }
     await showDialog(
       context: context,
       barrierDismissible: false,
@@ -93,27 +118,63 @@ Future<void> checkForUpdate(BuildContext context) async {
                                 'Update to get the latest changes.'),
                             style: TextStyle(color: fg),
                           ),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Wrap(
-                              children: [
-                                if (!force)
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx),
-                                    child: Text(
-                                        t('موش توّا', 'Plus tard', 'Later')),
+                          ValueListenableBuilder<int?>(
+                            valueListenable: progress,
+                            builder: (_, p, _) {
+                              if (p != null && p >= 0) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(
+                                      top: 10, bottom: 6, right: 6),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      LinearProgressIndicator(
+                                          value: p >= 100 ? null : p / 100),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        p > 100
+                                            ? t('جاري التثبيت…',
+                                                'Installation…', 'Installing…')
+                                            : t('جاري التنزيل $p%',
+                                                'Téléchargement $p%',
+                                                'Downloading $p%'),
+                                        style: TextStyle(color: fg),
+                                      ),
+                                    ],
                                   ),
-                                FilledButton(
-                                  onPressed: () {
-                                    launchUrl(Uri.parse(apk),
-                                        mode: LaunchMode.externalApplication);
-                                    if (!force) Navigator.pop(ctx);
-                                  },
-                                  child: Text(t(
-                                      'حدّث', 'Mettre à jour', 'Update')),
+                                );
+                              }
+                              return Align(
+                                alignment: Alignment.centerRight,
+                                child: Wrap(
+                                  children: [
+                                    if (p == -1)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                            right: 8, top: 10),
+                                        child: Text(
+                                          t('فشل التنزيل', 'Échec du téléchargement',
+                                              'Download failed'),
+                                          style: TextStyle(color: fg),
+                                        ),
+                                      ),
+                                    if (!force)
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx),
+                                        child: Text(t(
+                                            'موش توّا', 'Plus tard', 'Later')),
+                                      ),
+                                    FilledButton(
+                                      onPressed: startUpdate,
+                                      child: Text(p == -1
+                                          ? t('إعادة', 'Réessayer', 'Retry')
+                                          : t('حدّث', 'Mettre à jour', 'Update')),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -127,4 +188,17 @@ Future<void> checkForUpdate(BuildContext context) async {
       },
     );
   } catch (_) {}
+}
+
+/// Affiche « v1.0.4 (5) » : permet de vérifier quelle version est installée.
+class VersionLabel extends StatelessWidget {
+  const VersionLabel({super.key});
+  @override
+  Widget build(BuildContext context) => FutureBuilder<PackageInfo>(
+        future: PackageInfo.fromPlatform(),
+        builder: (_, s) => Text(
+          s.hasData ? 'v${s.data!.version} (${s.data!.buildNumber})' : '',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
 }

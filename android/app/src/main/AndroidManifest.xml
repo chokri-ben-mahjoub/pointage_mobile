@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Nécessaire pour Firebase en version release (inutile en mode local). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Installer la mise à jour téléchargée depuis l'application. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="الحضور"
         android:name="${applicationName}"

@@ -1315,6 +1315,8 @@ class RecapPage extends StatelessWidget {
                     ),
                 ],
               ),
+              const SizedBox(height: 12),
+              const VersionLabel(),
             ],
           ),
           actions: [
@@ -2051,6 +2053,8 @@ AlertDialog _workerSettings(BuildContext ctx) => AlertDialog(
         const LangPicker(),
         const SizedBox(height: 16),
         Text(t('داخل كـ عامل (قراءة فقط).', "Connecté en tant qu'ouvrier (lecture seule).", "Logged in as worker (read only).")),
+        const SizedBox(height: 12),
+        const VersionLabel(),
       ]),
       actions: [
         TextButton(

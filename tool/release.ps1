@@ -17,7 +17,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'flutter build a échoué' }
   $apk = 'build\app\outputs\flutter-apk\app-release.apk'
   Copy-Item $apk 'build\pointage.apk' -Force
-  git add pubspec.yaml update.json
+  git add pubspec.yaml pubspec.lock update.json lib android/app/src
   git commit -m "Release $ver"
   git tag "v$name"
   git push origin main --tags

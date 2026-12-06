@@ -1,11 +1,11 @@
 {
-  "build": 4,
-  "version": "1.0.3",
-  "apk": "https://github.com/chokri-ben-mahjoub/pointage_mobile/releases/download/v1.0.3/pointage.apk",
+  "build": 5,
+  "version": "1.0.4",
+  "apk": "https://github.com/chokri-ben-mahjoub/pointage_mobile/releases/download/v1.0.4/pointage.apk",
   "notes": {
-    "ar": "",
-    "fr": "",
-    "en": ""
+    "ar": "التحديث مباشرة داخل التطبيق دون المرور عبر GitHub",
+    "fr": "Mise à jour directement dans l'application, sans passer par GitHub",
+    "en": "Update directly inside the app, no GitHub link"
   },
   "force": false
 }
